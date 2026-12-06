@@ -82,5 +82,5 @@ El usuario escribe en español; responde en español. El uso es **comercial**: s
   - PC del hermano: GTX 1050 Ti 4 GB (`sm_61`). Mismo zip, con el 0.8B o el 4B y `amox_parallel` bajo.
 - **Pendientes:**
   - Medir tokens/s en GPU real y ajustar `amox_parallel` y `amox_batch_tokens`.
-  - Enviar el PR a Community Extensions ([docs/PUBLISHING.md](docs/PUBLISHING.md)).
+  - Community Extensions: PR enviado el 6‑dic‑2026 (https://github.com/duckdb/community-extensions/pull/3902, `ref` 7f4f921, rama `decide_amox-0.1.1` del fork). Falta que su CI pase y que lo aprueben; luego cambiar el README de "Pronto" a disponible. Ver [docs/PUBLISHING.md](docs/PUBLISHING.md).
   - Optimizaciones de [docs/DESIGN.md](docs/DESIGN.md): prefijo compartido con `llama_memory_seq_cp` y tokenizar una vez las partes fijas.
