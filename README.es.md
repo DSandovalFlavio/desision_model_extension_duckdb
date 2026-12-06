@@ -11,7 +11,12 @@
 
 ```sql
 SELECT texto, sentimiento, sentimiento_confidence
-FROM comentarios DECIDE (
+FROM (VALUES
+    ('Me encantó, llegó un día antes y muy bien empacado'),
+    ('Pésimo servicio: nadie contesta y mi pedido nunca llegó'),
+    ('¿Hacen envíos a Monterrey?'),
+    ('El producto es bueno, pero el envío tardó tres semanas')
+) t(texto) DECIDE (
     CHOOSE '¿Qué sentimiento expresa este comentario sobre la marca?' AMONG (
         positivo 'Opinión favorable: satisfacción, elogio o recomendación',
         negativo 'Queja, enojo, decepción o crítica (incluye sarcasmo)',
@@ -21,6 +26,13 @@ FROM comentarios DECIDE (
     GIVEN texto
 );
 ```
+
+| texto | sentimiento | sentimiento_confidence |
+|---|---|---|
+| Me encantó, llegó un día antes y muy bien empacado | positivo | 0.99 |
+| Pésimo servicio: nadie contesta y mi pedido nunca llegó | negativo | 0.99 |
+| ¿Hacen envíos a Monterrey? | neutro | 0.99 |
+| El producto es bueno, pero el envío tardó tres semanas | mixto | 0.89 |
 
 - **Local y privado:** el modelo corre en tu equipo, con GPU NVIDIA o con CPU. Los textos nunca salen de tu máquina.
 - **Una sola pasada por decisión, sin generar texto:** el modelo devuelve una probabilidad por opción y una confianza que sirve para mandar a revisión los casos dudosos.
@@ -72,30 +84,56 @@ DuckDB solo firma las extensiones que compila su propio CI, y ese CI no tiene CU
 
 ## Primeros pasos
 
+Todos los ejemplos usan datos escritos en la propia consulta: puedes copiarlos y pegarlos tal cual en DuckDB, sin cargar archivos. Lo único que se descarga es el modelo, la primera vez.
+
 ```sql
 -- 1) Descargar el modelo por defecto (onejev-4b, 2.7 GB). También se descarga solo en la primera consulta.
 SELECT amox_download();
 
--- 2) Elegir una opción: MAP nombre -> descripción
-SELECT texto,
-       amox_choose(texto, '¿A qué sector pertenece este anuncio?', MAP {
-           'moda':     'Ropa, calzado o accesorios',
-           'viajes':   'Vuelos, hoteles o paquetes turísticos',
-           'finanzas': 'Bancos, tarjetas, préstamos o seguros'}) AS r
-FROM anuncios;
--- r.choice, r.confidence, r.probabilities['viajes']
+-- 2) Datos de prueba
+CREATE TABLE anuncios AS FROM (VALUES
+    ('Vuelos a Cancún desde $1,999. Reserva hoy y paga a meses sin intereses'),
+    ('Tenis para correr con 40 % de descuento. Envío gratis a todo el país'),
+    ('Tarjeta de crédito sin anualidad. Solicítala en línea en 5 minutos'),
+    ('Pierde 15 kilos en 7 días sin dieta ni ejercicio con esta pastilla')
+) t(anuncio);
 
--- 3) Pregunta de sí/no: probabilidad de "sí"
-SELECT anuncio, amox_yes_no(anuncio, '¿Este anuncio infringe las políticas de Google Ads?') AS p
-FROM anuncios;
+CREATE TABLE tickets AS FROM (VALUES
+    ('Cobro doble', 'Me cobraron dos veces la mensualidad de noviembre. Quiero que me devuelvan uno de los cargos.'),
+    ('No puedo entrar', 'La app me dice "contraseña incorrecta" aunque la cambié ayer.'),
+    ('Plan para empresa', 'Somos 40 personas en la oficina, ¿tienen un plan empresarial con factura?')
+) t(asunto, mensaje);
 
--- 4) Varias preguntas a la vez y varias columnas como contexto
-SELECT * FROM tickets DECIDE (
-    CHOOSE '¿Qué equipo debe atenderlo?' AMONG (facturacion, soporte, ventas) AS equipo,
+-- 3) Elegir una opción: MAP nombre -> descripción
+SELECT anuncio, r.choice AS sector, r.confidence, r.probabilities['viajes'] AS p_viajes
+FROM (SELECT anuncio,
+             amox_choose(anuncio, '¿A qué sector pertenece este anuncio?', MAP {
+                 'moda':     'Ropa, calzado o accesorios',
+                 'viajes':   'Vuelos, hoteles o paquetes turísticos',
+                 'finanzas': 'Bancos, tarjetas, préstamos o seguros',
+                 'salud':    'Medicamentos, suplementos, dietas o tratamientos'}) AS r
+      FROM anuncios);
+-- viajes, moda, finanzas, salud
+
+-- 4) Pregunta de sí/no: probabilidad de "sí"
+SELECT anuncio, amox_yes_no(anuncio, '¿Este anuncio promete resultados de salud milagrosos o engañosos?') AS p_si
+FROM anuncios;
+-- 0.01, 0.01, 0.01 y 0.89 para la pastilla
+
+-- 5) Varias preguntas a la vez y varias columnas como contexto
+SELECT asunto, equipo, equipo_confidence, reembolso
+FROM tickets DECIDE (
+    CHOOSE '¿Qué equipo debe atender este mensaje?' AMONG (
+        facturacion 'Cobros, facturas o reembolsos',
+        soporte     'Fallas, errores o problemas para entrar',
+        ventas      'Cotizaciones, planes o compras nuevas') AS equipo,
     ASK '¿El cliente pide un reembolso?' AS reembolso
     GIVEN asunto, mensaje
 );
+-- facturacion (reembolso = true), soporte, ventas
 ```
+
+Los resultados indicados en los comentarios son los del modelo por defecto, `onejev-4b`; con otro modelo las confianzas cambian un poco.
 
 Referencia completa de funciones, cláusula y ajustes: **[docs/es/REFERENCE.md](docs/es/REFERENCE.md)**.
 
@@ -109,7 +147,7 @@ Referencia completa de funciones, cláusula y ajustes: **[docs/es/REFERENCE.md](
 
 ```sql
 SET amox_model = 'onejev-9b';                                  -- para la sesión
-SELECT amox_choose(texto, 'pregunta', ['a', 'b'], 'onejev-0.8b') FROM t;   -- para una consulta
+SELECT amox_choose(anuncio, '¿Sector?', ['moda', 'viajes', 'finanzas', 'salud'], 'onejev-0.8b') FROM anuncios;  -- para una consulta
 SELECT * FROM amox_models();                                   -- descargados, cargado, URL, SHA-256
 ```
 

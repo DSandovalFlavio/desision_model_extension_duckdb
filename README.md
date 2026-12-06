@@ -11,7 +11,12 @@
 
 ```sql
 SELECT text, sentiment, sentiment_confidence
-FROM comments DECIDE (
+FROM (VALUES
+    ('Loved it, it arrived a day early and well packed'),
+    ('Terrible service: nobody answers and my order never arrived'),
+    ('Do you ship to Canada?'),
+    ('The product is good, but shipping took three weeks')
+) t(text) DECIDE (
     CHOOSE 'What sentiment does this comment express about the brand?' AMONG (
         positive 'Favourable opinion: satisfaction, praise or recommendation',
         negative 'Complaint, anger, disappointment or criticism (including sarcasm)',
@@ -21,6 +26,13 @@ FROM comments DECIDE (
     GIVEN text
 );
 ```
+
+| text | sentiment | sentiment_confidence |
+|---|---|---|
+| Loved it, it arrived a day early and well packed | positive | 0.99 |
+| Terrible service: nobody answers and my order never arrived | negative | 0.99 |
+| Do you ship to Canada? | neutral | 0.99 |
+| The product is good, but shipping took three weeks | mixed | 0.81 |
 
 - **Local and private:** the model runs on your machine, on an NVIDIA GPU or on the CPU. Your texts never leave it.
 - **One forward pass per decision, no text generation:** the model returns a probability for every option and a confidence you can use to send doubtful cases to manual review.
@@ -72,30 +84,56 @@ DuckDB only signs extensions built by its own CI, and that CI has no CUDA. The G
 
 ## Getting started
 
+Every example writes its data inside the query: copy and paste it into DuckDB as is, without loading any file. The only download is the model, the first time.
+
 ```sql
 -- 1) Download the default model (onejev-4b, 2.7 GB). It is also downloaded on the first query.
 SELECT amox_download();
 
--- 2) Pick one option: MAP name -> description
-SELECT text,
-       amox_choose(text, 'Which industry does this ad belong to?', MAP {
-           'fashion': 'Clothing, footwear or accessories',
-           'travel':  'Flights, hotels or holiday packages',
-           'finance': 'Banks, cards, loans or insurance'}) AS r
-FROM ads;
--- r.choice, r.confidence, r.probabilities['travel']
+-- 2) Sample data
+CREATE TABLE ads AS FROM (VALUES
+    ('Flights to Cancun from $199. Book today, pay in monthly instalments'),
+    ('Running shoes 40% off. Free shipping nationwide'),
+    ('Credit card with no annual fee. Apply online in 5 minutes'),
+    ('Lose 15 kg in 7 days with no diet or exercise thanks to this pill')
+) t(ad);
 
--- 3) Yes/no question: probability of "yes"
-SELECT ad, amox_yes_no(ad, 'Does this ad violate Google Ads policies?') AS p
-FROM ads;
+CREATE TABLE tickets AS FROM (VALUES
+    ('Double charge', 'I was charged twice for my November subscription. Please refund one of the charges.'),
+    ('Cannot log in', 'The app says "wrong password" even though I changed it yesterday.'),
+    ('Plan for our company', 'We are 40 people in the office, do you have a business plan with invoicing?')
+) t(subject, message);
 
--- 4) Several questions at once, several columns as context
-SELECT * FROM tickets DECIDE (
-    CHOOSE 'Which team should handle it?' AMONG (billing, support, sales) AS team,
+-- 3) Pick one option: MAP name -> description
+SELECT ad, r.choice AS industry, r.confidence, r.probabilities['travel'] AS p_travel
+FROM (SELECT ad,
+             amox_choose(ad, 'Which industry does this ad belong to?', MAP {
+                 'fashion': 'Clothing, footwear or accessories',
+                 'travel':  'Flights, hotels or holiday packages',
+                 'finance': 'Banks, cards, loans or insurance',
+                 'health':  'Medicines, supplements, diets or treatments'}) AS r
+      FROM ads);
+-- travel, fashion, finance, health
+
+-- 4) Yes/no question: probability of "yes"
+SELECT ad, amox_yes_no(ad, 'Does this ad promise miraculous or misleading health results?') AS p_yes
+FROM ads;
+-- 0.0, 0.01, 0.0 and 0.97 for the pill
+
+-- 5) Several questions at once, several columns as context
+SELECT subject, team, team_confidence, refund
+FROM tickets DECIDE (
+    CHOOSE 'Which team should handle this message?' AMONG (
+        billing 'Charges, invoices or refunds',
+        support 'Bugs, errors or login problems',
+        sales   'Quotes, plans or new purchases') AS team,
     ASK 'Is the customer asking for a refund?' AS refund
     GIVEN subject, message
 );
+-- billing (refund = true), support, sales
 ```
+
+The results noted in the comments are those of the default model, `onejev-4b`; with another model the confidences change slightly.
 
 Full reference for functions, the clause and settings: **[docs/REFERENCE.md](docs/REFERENCE.md)**.
 
@@ -109,7 +147,7 @@ Full reference for functions, the clause and settings: **[docs/REFERENCE.md](doc
 
 ```sql
 SET amox_model = 'onejev-9b';                                  -- for the session
-SELECT amox_choose(text, 'question', ['a', 'b'], 'onejev-0.8b') FROM t;   -- for one query
+SELECT amox_choose(ad, 'Industry?', ['fashion', 'travel', 'finance', 'health'], 'onejev-0.8b') FROM ads;  -- for one query
 SELECT * FROM amox_models();                                   -- downloaded, loaded, URL, SHA-256
 ```
 

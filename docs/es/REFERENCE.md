@@ -4,6 +4,31 @@
 
 Todas las funciones y ajustes llevan el prefijo `amox_`, para no chocar con otras extensiones de decisión (`decide`, `decide_onnx`).
 
+## Datos de prueba
+
+Los ejemplos de esta página usan estas tablas. Pégalas en DuckDB para probarlos sin cargar archivos:
+
+```sql
+CREATE TABLE anuncios AS FROM (VALUES
+    ('Vuelos a Cancún desde $1,999. Reserva hoy y paga a meses sin intereses'),
+    ('Tenis para correr con 40 % de descuento. Envío gratis a todo el país'),
+    ('Tarjeta de crédito sin anualidad. Solicítala en línea en 5 minutos'),
+    ('Pierde 15 kilos en 7 días sin dieta ni ejercicio con esta pastilla')
+) t(anuncio);
+
+CREATE TABLE tickets AS FROM (VALUES
+    ('Cobro doble', 'Me cobraron dos veces la mensualidad de noviembre. Quiero que me devuelvan uno de los cargos.'),
+    ('No puedo entrar', 'La app me dice "contraseña incorrecta" aunque la cambié ayer.'),
+    ('Plan para empresa', 'Somos 40 personas en la oficina, ¿tienen un plan empresarial con factura?')
+) t(asunto, mensaje);
+
+CREATE TABLE keywords AS FROM (VALUES
+    ('cómo funciona una tarjeta de crédito'),
+    ('comprar tenis nike air max talla 27'),
+    ('mejores hoteles en cancún todo incluido opiniones')
+) t(keyword);
+```
+
 ## Decisiones
 
 ### `amox_choose(texto, pregunta, opciones [, modelo])`
@@ -20,10 +45,12 @@ Elige una opción para cada fila.
 Devuelve `STRUCT(choice VARCHAR, confidence DOUBLE, probabilities MAP(VARCHAR, DOUBLE))`. Si `texto`, `pregunta` u `opciones` es NULL, el resultado es NULL.
 
 ```sql
-SELECT (amox_choose(texto, '¿Intención de búsqueda?', MAP {
+SELECT keyword, (amox_choose(keyword, '¿Intención de búsqueda?', MAP {
           'informacional': 'Quiere aprender o resolver una duda',
-          'transaccional': 'Quiere comprar o contratar ahora'})).choice
+          'transaccional': 'Quiere comprar o contratar ahora',
+          'investigacion': 'Compara opciones antes de decidir una compra'})).choice AS intencion
 FROM keywords;
+-- informacional, transaccional, investigacion
 ```
 
 ### `amox_yes_no(texto, pregunta [, modelo])`
@@ -32,7 +59,8 @@ Probabilidad de que la respuesta sea "sí", como `DOUBLE` entre 0 y 1.
 
 ```sql
 SELECT anuncio FROM anuncios
-WHERE amox_yes_no(anuncio, '¿Promete resultados de salud milagrosos?') >= 0.7;
+WHERE amox_yes_no(anuncio, '¿Este anuncio promete resultados de salud milagrosos o engañosos?') >= 0.7;
+-- solo el de la pastilla
 ```
 
 ### Cláusula `DECIDE`
@@ -54,8 +82,13 @@ FROM <tabla | subconsulta | función> DECIDE (
   - Con varias, el modelo lee un objeto JSON con sangría 2 con esos nombres; es el formato con el que se entrenó OneJev. Puedes verlo con `amox_state(struct_pack(...))`.
 - **Formas de función de la misma sintaxis:**
   ```sql
-  SELECT amox_choose('¿Equipo?' AMONG (facturacion, soporte) GIVEN asunto, mensaje) FROM tickets;
-  SELECT amox_yes_no('¿Pide reembolso?' GIVEN mensaje) FROM tickets;
+  SELECT asunto,
+         amox_choose('¿Qué equipo debe atender este mensaje?' AMONG (
+             facturacion 'Cobros, facturas o reembolsos',
+             soporte     'Fallas, errores o problemas para entrar',
+             ventas      'Cotizaciones, planes o compras nuevas') GIVEN asunto, mensaje).choice AS equipo,
+         amox_yes_no('¿El cliente pide un reembolso?' GIVEN mensaje) AS p_reembolso
+  FROM tickets;
   ```
 - **Mismo motor:** la cláusula se reescribe a `amox_choose` y `amox_yes_no`, así que comparte lotes y caché con ellas.
 - **Activación:** la gramática se activa en la consulta **siguiente** al `LOAD`. En el CLI no pongas `LOAD` y `DECIDE` en la misma cadena `-c`; usa `-cmd "LOAD …"` o `.duckdbrc`.

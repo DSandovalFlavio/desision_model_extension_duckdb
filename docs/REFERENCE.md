@@ -4,6 +4,31 @@
 
 Every function and setting is prefixed with `amox_`, so it does not clash with other decision extensions (`decide`, `decide_onnx`).
 
+## Sample data
+
+The examples on this page use these tables. Paste them into DuckDB to try the examples without loading any file:
+
+```sql
+CREATE TABLE ads AS FROM (VALUES
+    ('Flights to Cancun from $199. Book today, pay in monthly instalments'),
+    ('Running shoes 40% off. Free shipping nationwide'),
+    ('Credit card with no annual fee. Apply online in 5 minutes'),
+    ('Lose 15 kg in 7 days with no diet or exercise thanks to this pill')
+) t(ad);
+
+CREATE TABLE tickets AS FROM (VALUES
+    ('Double charge', 'I was charged twice for my November subscription. Please refund one of the charges.'),
+    ('Cannot log in', 'The app says "wrong password" even though I changed it yesterday.'),
+    ('Plan for our company', 'We are 40 people in the office, do you have a business plan with invoicing?')
+) t(subject, message);
+
+CREATE TABLE keywords AS FROM (VALUES
+    ('how does a credit card work'),
+    ('buy nike air max size 10'),
+    ('best all inclusive hotels in cancun reviews')
+) t(keyword);
+```
+
 ## Decisions
 
 ### `amox_choose(text, question, options [, model])`
@@ -20,10 +45,12 @@ Picks one option for each row.
 Returns `STRUCT(choice VARCHAR, confidence DOUBLE, probabilities MAP(VARCHAR, DOUBLE))`. If `text`, `question` or `options` is NULL, the result is NULL.
 
 ```sql
-SELECT (amox_choose(text, 'Search intent?', MAP {
+SELECT keyword, (amox_choose(keyword, 'Search intent?', MAP {
           'informational': 'Wants to learn something or answer a question',
-          'transactional': 'Wants to buy or sign up now'})).choice
+          'transactional': 'Wants to buy or sign up now',
+          'research':      'Compares options before deciding on a purchase'})).choice AS intent
 FROM keywords;
+-- informational, transactional, research
 ```
 
 ### `amox_yes_no(text, question [, model])`
@@ -32,7 +59,8 @@ Probability that the answer is "yes", as a `DOUBLE` between 0 and 1.
 
 ```sql
 SELECT ad FROM ads
-WHERE amox_yes_no(ad, 'Does it promise miraculous health results?') >= 0.7;
+WHERE amox_yes_no(ad, 'Does this ad promise miraculous or misleading health results?') >= 0.7;
+-- only the pill
 ```
 
 ### The `DECIDE` clause
@@ -54,8 +82,13 @@ FROM <table | subquery | function> DECIDE (
   - With several, the model reads a JSON object indented by 2 with those names; that is the format OneJev was trained on. You can see it with `amox_state(struct_pack(...))`.
 - **Function forms of the same syntax:**
   ```sql
-  SELECT amox_choose('Team?' AMONG (billing, support) GIVEN subject, message) FROM tickets;
-  SELECT amox_yes_no('Asks for a refund?' GIVEN message) FROM tickets;
+  SELECT subject,
+         amox_choose('Which team should handle this message?' AMONG (
+             billing 'Charges, invoices or refunds',
+             support 'Bugs, errors or login problems',
+             sales   'Quotes, plans or new purchases') GIVEN subject, message).choice AS team,
+         amox_yes_no('Is the customer asking for a refund?' GIVEN message) AS p_refund
+  FROM tickets;
   ```
 - **Same engine:** the clause is rewritten to `amox_choose` and `amox_yes_no`, so it shares batches and the cache with them.
 - **Activation:** the grammar becomes active on the query **after** `LOAD`. In the CLI, do not put `LOAD` and `DECIDE` in the same `-c` string; use `-cmd "LOAD …"` or `.duckdbrc`.
