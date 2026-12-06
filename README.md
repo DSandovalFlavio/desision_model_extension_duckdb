@@ -1,152 +1,156 @@
 # decide_amox
 
+**English** · [Español](README.es.md)
+
 [![CI](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/actions/workflows/MainDistributionPipeline.yml/badge.svg)](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/actions/workflows/MainDistributionPipeline.yml)
 [![Release](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/actions/workflows/Release.yml/badge.svg)](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/actions/workflows/Release.yml)
 ![DuckDB](https://img.shields.io/badge/DuckDB-2.0.1-yellow)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-**Clasifica texto desde SQL, en local y en español**, con modelos de decisión. Una extensión de DuckDB 2.0 para etiquetar anuncios, keywords, comentarios o tickets sin enviar datos a ninguna API.
+**Classify text from SQL, locally, in Spanish or English**, with decision models. A DuckDB 2.0 extension for labelling ads, keywords, comments or tickets without sending data to any API.
 
 ```sql
-SELECT texto, sentimiento, sentimiento_confidence
-FROM comentarios DECIDE (
-    CHOOSE '¿Qué sentimiento expresa este comentario sobre la marca?' AMONG (
-        positivo 'Opinión favorable: satisfacción, elogio o recomendación',
-        negativo 'Queja, enojo, decepción o crítica (incluye sarcasmo)',
-        neutro   'Pregunta, dato o comentario informativo',
-        mixto    'Combina claramente aspectos positivos y negativos'
-    ) AS sentimiento
-    GIVEN texto
+SELECT text, sentiment, sentiment_confidence
+FROM comments DECIDE (
+    CHOOSE 'What sentiment does this comment express about the brand?' AMONG (
+        positive 'Favourable opinion: satisfaction, praise or recommendation',
+        negative 'Complaint, anger, disappointment or criticism (including sarcasm)',
+        neutral  'Question, fact or informative comment',
+        mixed    'Clearly combines positive and negative aspects'
+    ) AS sentiment
+    GIVEN text
 );
 ```
 
-- **Local y privado:** el modelo corre en tu equipo, con GPU NVIDIA o con CPU. Los textos nunca salen de tu máquina.
-- **Una sola pasada por decisión, sin generar texto:** el modelo devuelve una probabilidad por opción y una confianza que sirve para mandar a revisión los casos dudosos.
-- **Modelos OneJev1.6** (Apache‑2.0, licencia comercial) en tres tamaños. En nuestro set de marketing en español, el 4B acertó el **96 %** ([evaluación](docs/EVALUATION.md)).
-- **Integridad verificada:** los modelos se descargan de Hugging Face y se comprueba su SHA‑256 antes de usarlos.
+- **Local and private:** the model runs on your machine, on an NVIDIA GPU or on the CPU. Your texts never leave it.
+- **One forward pass per decision, no text generation:** the model returns a probability for every option and a confidence you can use to send doubtful cases to manual review.
+- **OneJev1.6 models** (Apache‑2.0, commercial use allowed) in three sizes. On our Spanish marketing set, the 4B scored **96 %** ([evaluation](docs/EVALUATION.md)).
+- **Verified integrity:** models are downloaded from Hugging Face and their SHA‑256 is checked before use.
 
-## Instalación
+## Installation
 
-Necesitas el [DuckDB CLI **2.0.1**](https://github.com/duckdb/duckdb/releases/tag/v2.0.1). La extensión solo carga en esa versión exacta. No hace falta compilar nada.
+You need the [DuckDB CLI **2.0.1**](https://github.com/duckdb/duckdb/releases/tag/v2.0.1). The extension only loads in that exact version. Nothing has to be compiled.
 
-### Windows con GPU NVIDIA (recomendado)
+### Windows with an NVIDIA GPU (recommended)
 
-1. Descarga `decide_amox-<versión>-windows_amd64-cuda12.zip` (~750 MB, porque incluye los kernels de cuatro generaciones de GPU y cuBLAS) desde [Releases](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/releases).
-   - Funciona con GTX 10xx, RTX 20xx, 30xx y 40xx, y RTX Ada.
-   - Necesitas el driver de NVIDIA actualizado; **no** hace falta instalar el CUDA Toolkit.
-2. Descomprime el zip y deja juntos `decide_amox.duckdb_extension` y las dos DLL de cuBLAS (`cublas64_12`, `cublasLt64_12`): la extensión las busca en su propia carpeta. Si usas `INSTALL` con el archivo, copia las DLL a la carpeta donde DuckDB la instala (`~/.duckdb/extensions/v2.0.1/windows_amd64/`).
-3. Abre DuckDB permitiendo extensiones sin firma y cárgala:
+1. Download `decide_amox-<version>-windows_amd64-cuda12.zip` (~750 MB, because it carries the kernels for four GPU generations plus cuBLAS) from [Releases](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/releases).
+   - Works with GTX 10xx, RTX 20xx, 30xx and 40xx, and RTX Ada.
+   - You need an up-to-date NVIDIA driver; you do **not** need the CUDA Toolkit.
+2. Unzip it and keep `decide_amox.duckdb_extension` and the two cuBLAS DLLs (`cublas64_12`, `cublasLt64_12`) together: the extension looks for them in its own folder. If you `INSTALL` the file, copy the DLLs to the folder where DuckDB installs it (`~/.duckdb/extensions/v2.0.1/windows_amd64/`).
+3. Start DuckDB allowing unsigned extensions and load it:
    ```powershell
    duckdb -unsigned
    ```
    ```sql
-   LOAD 'C:/ruta/al/zip/decide_amox.duckdb_extension';
-   SELECT amox_version();   -- debe listar CUDA en "backends"
+   LOAD 'C:/path/to/zip/decide_amox.duckdb_extension';
+   SELECT amox_version();   -- "backends" must list CUDA
    ```
 
-### Sin GPU NVIDIA (Windows, Linux, macOS)
+### Without an NVIDIA GPU (Windows, Linux, macOS)
 
-- **Pronto, firmada por DuckDB y sin `-unsigned`:**
+- **Soon, signed by DuckDB and without `-unsigned`:**
   ```sql
   INSTALL decide_amox FROM community;
   LOAD decide_amox;
   ```
-  Está pendiente de aceptación en *DuckDB Community Extensions*; ver [docs/PUBLISHING.md](docs/PUBLISHING.md). Esta versión usa CPU en Windows y Linux, y la GPU de Apple (Metal) en macOS.
-- **Mientras tanto, en Windows:** usa `decide_amox-<versión>-windows_amd64-cpu.zip` de [Releases](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/releases), con los mismos pasos 2–3 pero sin DLL.
+  It is awaiting acceptance in *DuckDB Community Extensions*; see [docs/PUBLISHING.md](docs/PUBLISHING.md). That build uses the CPU on Windows and Linux, and the Apple GPU (Metal) on macOS.
+- **Meanwhile, on Windows:** use `decide_amox-<version>-windows_amd64-cpu.zip` from [Releases](https://github.com/DSandovalFlavio/desision_model_extension_duckdb/releases), with the same steps 2–3 but no DLLs.
 
-### Configurarla una sola vez
+### Set it up once
 
-Crea `C:\Users\<usuario>\.duckdbrc` (DuckDB lo ejecuta al iniciar):
+Create `C:\Users\<user>\.duckdbrc` (DuckDB runs it at startup):
 
 ```sql
 LOAD 'C:/decide_amox/decide_amox.duckdb_extension';
 ```
 
-Para no escribir `-unsigned` cada vez, crea un acceso directo `duckdb-amox.bat` con el contenido `duckdb.exe -unsigned %*`.
+To avoid typing `-unsigned` every time, create a shortcut `duckdb-amox.bat` containing `duckdb.exe -unsigned %*`.
 
-### ¿Por qué `-unsigned`?
+### Why `-unsigned`?
 
-DuckDB solo firma las extensiones que compila su propio CI, y ese CI no tiene CUDA. La versión con GPU la compila y publica automáticamente **el CI de este repositorio** a partir del código que ves aquí. Puedes verificar cada zip con el `.sha256` que lo acompaña en el release.
+DuckDB only signs extensions built by its own CI, and that CI has no CUDA. The GPU build is compiled and published automatically by **this repository's CI** from the code you see here. You can check every zip against the `.sha256` file next to it in the release.
 
-## Primeros pasos
+## Getting started
 
 ```sql
--- 1) Descargar el modelo por defecto (onejev-4b, 2.7 GB). También se descarga solo en la primera consulta.
+-- 1) Download the default model (onejev-4b, 2.7 GB). It is also downloaded on the first query.
 SELECT amox_download();
 
--- 2) Elegir una opción: MAP nombre -> descripción
-SELECT texto,
-       amox_choose(texto, '¿A qué sector pertenece este anuncio?', MAP {
-           'moda':     'Ropa, calzado o accesorios',
-           'viajes':   'Vuelos, hoteles o paquetes turísticos',
-           'finanzas': 'Bancos, tarjetas, préstamos o seguros'}) AS r
-FROM anuncios;
--- r.choice, r.confidence, r.probabilities['viajes']
+-- 2) Pick one option: MAP name -> description
+SELECT text,
+       amox_choose(text, 'Which industry does this ad belong to?', MAP {
+           'fashion': 'Clothing, footwear or accessories',
+           'travel':  'Flights, hotels or holiday packages',
+           'finance': 'Banks, cards, loans or insurance'}) AS r
+FROM ads;
+-- r.choice, r.confidence, r.probabilities['travel']
 
--- 3) Pregunta de sí/no: probabilidad de "sí"
-SELECT anuncio, amox_yes_no(anuncio, '¿Este anuncio infringe las políticas de Google Ads?') AS p
-FROM anuncios;
+-- 3) Yes/no question: probability of "yes"
+SELECT ad, amox_yes_no(ad, 'Does this ad violate Google Ads policies?') AS p
+FROM ads;
 
--- 4) Varias preguntas a la vez y varias columnas como contexto
+-- 4) Several questions at once, several columns as context
 SELECT * FROM tickets DECIDE (
-    CHOOSE '¿Qué equipo debe atenderlo?' AMONG (facturacion, soporte, ventas) AS equipo,
-    ASK '¿El cliente pide un reembolso?' AS reembolso
-    GIVEN asunto, mensaje
+    CHOOSE 'Which team should handle it?' AMONG (billing, support, sales) AS team,
+    ASK 'Is the customer asking for a refund?' AS refund
+    GIVEN subject, message
 );
 ```
 
-Referencia completa de funciones, cláusula y ajustes: **[docs/REFERENCE.md](docs/REFERENCE.md)**.
+Full reference for functions, the clause and settings: **[docs/REFERENCE.md](docs/REFERENCE.md)**.
 
-## Modelos
+## Models
 
-| Modelo | Descarga | Acierto (set de marketing en español) | Úsalo para |
+| Model | Download | Accuracy (Spanish marketing set) | Use it for |
 |---|---|---|---|
-| `onejev-0.8b` | 0.8 GB | 85.8 % | Mucho volumen, CPU o GPU pequeña |
-| **`onejev-4b`** (por defecto) | 2.7 GB | **96.0 %** | Uso general |
-| `onejev-9b` | 5.6 GB | 100 % en los 95 anuncios evaluados | Máxima calidad (GPU de 8 GB) |
+| `onejev-0.8b` | 0.8 GB | 85.8 % | High volume, CPU or small GPU |
+| **`onejev-4b`** (default) | 2.7 GB | **96.0 %** | General use |
+| `onejev-9b` | 5.6 GB | 100 % on the 95 ads evaluated | Best quality (8 GB GPU) |
 
 ```sql
-SET amox_model = 'onejev-9b';                                  -- para la sesión
-SELECT amox_choose(texto, 'pregunta', ['a', 'b'], 'onejev-0.8b') FROM t;   -- para una consulta
-SELECT * FROM amox_models();                                   -- descargados, cargado, URL, SHA-256
+SET amox_model = 'onejev-9b';                                  -- for the session
+SELECT amox_choose(text, 'question', ['a', 'b'], 'onejev-0.8b') FROM t;   -- for one query
+SELECT * FROM amox_models();                                   -- downloaded, loaded, URL, SHA-256
 ```
 
-- **Dónde se guardan:** por defecto en `~/.duckdb/decide_amox/models`. Se puede cambiar con `SET amox_model_dir`.
-- **Sin acceso a Hugging Face** (por ejemplo, en la red del trabajo): copia los `.gguf` por Drive o USB y sigue **[docs/OFFLINE.md](docs/OFFLINE.md)**.
+- **Where they are stored:** by default in `~/.duckdb/decide_amox/models`. Change it with `SET amox_model_dir`.
+- **No access to Hugging Face** (for example on a corporate network): copy the `.gguf` files over Drive or USB and follow **[docs/OFFLINE.md](docs/OFFLINE.md)**.
 
-## Rendimiento
+## Performance
 
-- **La GPU marca la diferencia.** Con el zip `cuda12` del release, 226 textos con `onejev-0.8b` tardaron **72 s en una GPU modesta** (Quadro P600, 2 GB), frente a 383 s en CPU (i3‑8100), con los mismos aciertos. En GPUs actuales es todavía más rápido.
-- **Descripciones de opciones cortas.** La pregunta y las opciones se procesan en cada fila y suelen pesar más que el texto.
-- **Textos repetidos y consultas repetidas son gratis:** se deduplican y se guardan en una caché.
-- **Medición:** `SELECT * FROM amox_stats();` muestra tokens/s, decisiones/s, aciertos de caché y el modelo cargado.
-- **Errores de memoria en GPU:** `SET amox_parallel = 8; SET amox_kv_cache = 'q8_0';`.
+- **The GPU makes the difference.** With the release's `cuda12` zip, 226 texts with `onejev-0.8b` took **72 s on a modest GPU** (Quadro P600, 2 GB) versus 383 s on the CPU (i3‑8100), with the same answers. Current GPUs are faster still.
+- **Keep option descriptions short.** The question and options are processed for every row and often weigh more than the text itself.
+- **Repeated texts and repeated queries are free:** they are deduplicated and cached.
+- **Measuring:** `SELECT * FROM amox_stats();` shows tokens/s, decisions/s, cache hits and the loaded model.
+- **GPU out-of-memory errors:** `SET amox_parallel = 8; SET amox_kv_cache = 'q8_0';`.
 
-## Documentación
+## Documentation
 
-| Documento | Contenido |
+| Document | Contents |
 |---|---|
-| [docs/REFERENCE.md](docs/REFERENCE.md) | Funciones, cláusula `DECIDE`, ajustes y salidas |
-| [docs/OFFLINE.md](docs/OFFLINE.md) | Repartir modelos y extensión sin internet |
-| [docs/EVALUATION.md](docs/EVALUATION.md) | Cómo se eligió el modelo y resultados |
-| [docs/BUILDING.md](docs/BUILDING.md) | Compilar desde el código, CI y cómo publicar un release |
-| [docs/PUBLISHING.md](docs/PUBLISHING.md) | Publicación en DuckDB Community Extensions |
-| [docs/DESIGN.md](docs/DESIGN.md) | Investigación, decisiones de diseño y mediciones |
-| [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) | Versiones y seguridad |
+| [docs/REFERENCE.md](docs/REFERENCE.md) | Functions, the `DECIDE` clause, settings and outputs |
+| [docs/OFFLINE.md](docs/OFFLINE.md) | Distributing models and the extension without internet |
+| [docs/EVALUATION.md](docs/EVALUATION.md) | How the model was chosen, and results |
+| [docs/BUILDING.md](docs/BUILDING.md) | Building from source, CI and how to publish a release |
+| [docs/PUBLISHING.md](docs/PUBLISHING.md) | Publishing to DuckDB Community Extensions |
+| [docs/DESIGN.md](docs/DESIGN.md) | Research, design decisions and measurements (Spanish only) |
+| [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) | Versions and security |
 
-## Estado
+Every document also has a Spanish version: [README.es.md](README.es.md) and [docs/es/](docs/es/).
 
-Versión **0.1.1** (para DuckDB 2.0.1). Para DuckDB 2.0.0 usa la 0.1.0. Cambios en [CHANGELOG.md](CHANGELOG.md).
+## Status
 
-- **Comprobado:**
-  - El CI compila y pasa las pruebas en Linux (amd64 y arm64), macOS (arm64) y Windows (amd64).
-  - El zip de Windows generado por el CI se probó con el DuckDB 2.0.1 oficial.
-  - Hay paridad exacta frente a la implementación de referencia de OneJev: prompts idénticos y mismas predicciones.
-- **Estado actual de cada build:** en los badges de arriba.
+Version **0.1.1** (for DuckDB 2.0.1). For DuckDB 2.0.0 use 0.1.0. Changes in [CHANGELOG.md](CHANGELOG.md).
 
-## Licencias
+- **Verified:**
+  - The CI builds and passes the tests on Linux (amd64 and arm64), macOS (arm64) and Windows (amd64).
+  - The Windows zip produced by the CI was tested with the official DuckDB 2.0.1.
+  - Exact parity with the OneJev reference implementation: identical prompts and identical predictions.
+- **Current state of each build:** in the badges above.
+
+## Licenses
 
 - **decide_amox:** MIT ([LICENSE](LICENSE)).
-- **Modelos OneJev1.6:** Apache‑2.0 (OmniJev). Los GGUF son de mradermacher.
-- **Incluye** llama.cpp (MIT), la gramática `DECIDE` adaptada de duckdb-decide_onnx (MIT) y el formato de prompt de OneJev (Apache‑2.0). Detalles en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Los zips con CUDA** incluyen DLL redistribuibles de NVIDIA (licencia NVIDIA CUDA EULA).
+- **OneJev1.6 models:** Apache‑2.0 (OmniJev). The GGUF files are by mradermacher.
+- **Includes** llama.cpp (MIT), the `DECIDE` grammar adapted from duckdb-decide_onnx (MIT) and the OneJev prompt format (Apache‑2.0). Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **The CUDA zips** include redistributable NVIDIA DLLs (NVIDIA CUDA EULA).

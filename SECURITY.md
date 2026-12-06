@@ -1,20 +1,22 @@
-# Seguridad
+# Security
 
-## Qué hace la extensión en tu equipo
+**English** · [Español](SECURITY.es.md)
 
-- **Red:** solo descarga los archivos de modelo de Hugging Face (`huggingface.co/mradermacher/OneJev1.6-*-GGUF`), con la extensión oficial `httpfs` de DuckDB, y solo cuando un modelo no está en disco. Con `SET amox_auto_download = false` no usa la red. **Nunca envía tus datos.**
-- **Integridad de los modelos:**
-  - La URL, el tamaño y el **SHA‑256** de cada modelo están fijados en el código ([`src/decide_models.cpp`](src/decide_models.cpp)).
-  - Las descargas van a un archivo temporal y solo se renombran si el hash coincide.
-  - Los archivos que ya estaban en disco se verifican antes de usarse por primera vez.
-  - `amox_model_path` es la excepción: apunta a un archivo explícito y **no** se verifica.
-- **Disco:** escribe solo en `amox_model_dir` (por defecto `~/.duckdb/decide_amox/models`).
+## What the extension does on your machine
 
-## Binarios
+- **Network:** it only downloads the model files from Hugging Face (`huggingface.co/mradermacher/OneJev1.6-*-GGUF`), through DuckDB's official `httpfs` extension, and only when a model is not on disk. With `SET amox_auto_download = false` it does not use the network. **It never sends your data.**
+- **Model integrity:**
+  - The URL, size and **SHA‑256** of every model are pinned in the code ([`src/decide_models.cpp`](src/decide_models.cpp)).
+  - Downloads go to a temporary file and are renamed only if the hash matches.
+  - Files already on disk are verified before their first use.
+  - `amox_model_path` is the exception: it points at an explicit file and is **not** verified.
+- **Disk:** it only writes to `amox_model_dir` (by default `~/.duckdb/decide_amox/models`).
 
-- **Releases de GitHub:** los zips los compila el workflow [`Release.yml`](.github/workflows/Release.yml) a partir del código etiquetado, y cada uno va acompañado de su `.sha256`. No están firmados por DuckDB, por eso se cargan con `-unsigned`. Cárgalos solo si vienen de este repositorio.
-- **Community Extensions:** la versión de *community*, cuando esté publicada, la compila y firma el CI de DuckDB.
+## Binaries
 
-## Reportar un problema
+- **GitHub Releases:** the zips are built by the [`Release.yml`](.github/workflows/Release.yml) workflow from the tagged code, and each comes with its `.sha256`. They are not signed by DuckDB, which is why they are loaded with `-unsigned`. Only load them if they come from this repository.
+- **Community Extensions:** the *community* build, once published, is built and signed by DuckDB's CI.
 
-Abre un *issue* en GitHub o, si es sensible, usa **Security → Report a vulnerability** del repositorio.
+## Reporting a problem
+
+Open an *issue* on GitHub or, if it is sensitive, use the repository's **Security → Report a vulnerability**.

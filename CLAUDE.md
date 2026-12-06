@@ -17,6 +17,8 @@ El usuario escribe en español; responde en español. El uso es **comercial**: s
 | [docs/DESIGN.md](docs/DESIGN.md) | Historial de investigación y decisiones; usa los nombres antiguos (`decision_*`, `decide_*`) |
 | [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) | Versiones y modelo de seguridad |
 
+**Documentación en dos idiomas.** Los documentos para usuarios están en inglés (`README.md`, `docs/*.md`, `SECURITY.md`) y en español (`README.es.md`, `docs/es/*.md`, `SECURITY.es.md`). Si cambias uno, cambia el otro en el mismo commit. `docs/DESIGN.md`, `eval/RESULTS.md`, `CHANGELOG.md` y este archivo tienen una sola versión. Los zips del release llevan `README.md` (inglés) y `LEEME.md` (español), que salen de `docs/INSTALL_RELEASE.md` y `docs/es/INSTALL_RELEASE.md`.
+
 **Para usarla no se compila:** los binarios salen de GitHub Actions. [`MainDistributionPipeline.yml`](.github/workflows/MainDistributionPipeline.yml) hace el CI CPU multiplataforma con el pipeline oficial de DuckDB, y [`Release.yml`](.github/workflows/Release.yml) genera los zips `cpu` y `cuda12` de Windows en cada Release. Solo se compila en local para cambiar el código.
 
 ## Nombres

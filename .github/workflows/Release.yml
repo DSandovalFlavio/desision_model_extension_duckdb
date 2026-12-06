@@ -63,7 +63,8 @@ jobs:
           $out = "dist/$name"
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item $ext, LICENSE, THIRD_PARTY_NOTICES.md $out
-          Copy-Item docs/INSTALL_RELEASE.md "$out/LEEME.md"
+          Copy-Item docs/INSTALL_RELEASE.md "$out/README.md"
+          Copy-Item docs/es/INSTALL_RELEASE.md "$out/LEEME.md"
 
           # Show what the extension links against (documents which DLLs a target machine needs).
           $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio\2022\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1

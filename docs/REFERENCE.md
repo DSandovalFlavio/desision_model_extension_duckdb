@@ -1,103 +1,105 @@
-# Referencia SQL de decide_amox
+# decide_amox SQL reference
 
-Todas las funciones y ajustes llevan el prefijo `amox_`, para no chocar con otras extensiones de decisión (`decide`, `decide_onnx`).
+**English** · [Español](es/REFERENCE.md)
 
-## Decisiones
+Every function and setting is prefixed with `amox_`, so it does not clash with other decision extensions (`decide`, `decide_onnx`).
 
-### `amox_choose(texto, pregunta, opciones [, modelo])`
+## Decisions
 
-Elige una opción para cada fila.
+### `amox_choose(text, question, options [, model])`
 
-| Argumento | Tipo | Descripción |
+Picks one option for each row.
+
+| Argument | Type | Description |
 |---|---|---|
-| `texto` | `VARCHAR` | Lo que el modelo lee (el "estado") |
-| `pregunta` | `VARCHAR` | La instrucción, en español o en inglés |
-| `opciones` | `MAP(VARCHAR, VARCHAR)` o `VARCHAR[]` | `MAP {'nombre': 'descripción', ...}` (recomendado) o `['a', 'b']` solo con nombres. De 2 a 26 opciones, sin repetir |
-| `modelo` | `VARCHAR`, opcional | `'onejev-0.8b'`, `'onejev-4b'` o `'onejev-9b'`; si se omite, se usa `amox_model` |
+| `text` | `VARCHAR` | What the model reads (the "state") |
+| `question` | `VARCHAR` | The instruction, in Spanish or English |
+| `options` | `MAP(VARCHAR, VARCHAR)` or `VARCHAR[]` | `MAP {'name': 'description', ...}` (recommended) or `['a', 'b']` with names only. 2 to 26 options, no duplicates |
+| `model` | `VARCHAR`, optional | `'onejev-0.8b'`, `'onejev-4b'` or `'onejev-9b'`; when omitted, `amox_model` is used |
 
-Devuelve `STRUCT(choice VARCHAR, confidence DOUBLE, probabilities MAP(VARCHAR, DOUBLE))`. Si `texto`, `pregunta` u `opciones` es NULL, el resultado es NULL.
+Returns `STRUCT(choice VARCHAR, confidence DOUBLE, probabilities MAP(VARCHAR, DOUBLE))`. If `text`, `question` or `options` is NULL, the result is NULL.
 
 ```sql
-SELECT (amox_choose(texto, '¿Intención de búsqueda?', MAP {
-          'informacional': 'Quiere aprender o resolver una duda',
-          'transaccional': 'Quiere comprar o contratar ahora'})).choice
+SELECT (amox_choose(text, 'Search intent?', MAP {
+          'informational': 'Wants to learn something or answer a question',
+          'transactional': 'Wants to buy or sign up now'})).choice
 FROM keywords;
 ```
 
-### `amox_yes_no(texto, pregunta [, modelo])`
+### `amox_yes_no(text, question [, model])`
 
-Probabilidad de que la respuesta sea "sí", como `DOUBLE` entre 0 y 1.
+Probability that the answer is "yes", as a `DOUBLE` between 0 and 1.
 
 ```sql
-SELECT anuncio FROM anuncios
-WHERE amox_yes_no(anuncio, '¿Promete resultados de salud milagrosos?') >= 0.7;
+SELECT ad FROM ads
+WHERE amox_yes_no(ad, 'Does it promise miraculous health results?') >= 0.7;
 ```
 
-### Cláusula `DECIDE`
+### The `DECIDE` clause
 
 ```sql
-FROM <tabla | subconsulta | función> DECIDE (
-    CHOOSE <pregunta> AMONG (<opción> ['descripción'], ...) AS <nombre>,
-    ASK    <pregunta> AS <nombre>,
+FROM <table | subquery | function> DECIDE (
+    CHOOSE <question> AMONG (<option> ['description'], ...) AS <name>,
+    ASK    <question> AS <name>,
     ...
-    GIVEN <expresión> [AS <alias>], ...
+    GIVEN <expression> [AS <alias>], ...
 ) [alias]
 ```
 
-- **Columnas que añade:**
-  - Cada `CHOOSE … AS x` añade `x`, `x_confidence` y `x_probabilities`.
-  - Cada `ASK … AS y` añade `y` (`BOOLEAN`, p ≥ 0.5), `y_confidence` y `y_probabilities` (`MAP` con `yes`/`no`).
+- **Columns it adds:**
+  - Each `CHOOSE … AS x` adds `x`, `x_confidence` and `x_probabilities`.
+  - Each `ASK … AS y` adds `y` (`BOOLEAN`, p ≥ 0.5), `y_confidence` and `y_probabilities` (`MAP` with `yes`/`no`).
 - **`GIVEN`:**
-  - Con una sola expresión, el modelo lee su texto tal cual.
-  - Con varias, el modelo lee un objeto JSON con sangría 2 con esos nombres; es el formato con el que se entrenó OneJev. Puedes verlo con `amox_state(struct_pack(...))`.
-- **Formas de función de la misma sintaxis:**
+  - With a single expression, the model reads its text as is.
+  - With several, the model reads a JSON object indented by 2 with those names; that is the format OneJev was trained on. You can see it with `amox_state(struct_pack(...))`.
+- **Function forms of the same syntax:**
   ```sql
-  SELECT amox_choose('¿Equipo?' AMONG (facturacion, soporte) GIVEN asunto, mensaje) FROM tickets;
-  SELECT amox_yes_no('¿Pide reembolso?' GIVEN mensaje) FROM tickets;
+  SELECT amox_choose('Team?' AMONG (billing, support) GIVEN subject, message) FROM tickets;
+  SELECT amox_yes_no('Asks for a refund?' GIVEN message) FROM tickets;
   ```
-- **Mismo motor:** la cláusula se reescribe a `amox_choose` y `amox_yes_no`, así que comparte lotes y caché con ellas.
-- **Activación:** la gramática se activa en la consulta **siguiente** al `LOAD`. En el CLI no pongas `LOAD` y `DECIDE` en la misma cadena `-c`; usa `-cmd "LOAD …"` o `.duckdbrc`.
+- **Same engine:** the clause is rewritten to `amox_choose` and `amox_yes_no`, so it shares batches and the cache with them.
+- **Activation:** the grammar becomes active on the query **after** `LOAD`. In the CLI, do not put `LOAD` and `DECIDE` in the same `-c` string; use `-cmd "LOAD …"` or `.duckdbrc`.
 
-## Modelos y descarga
+## Models and download
 
-| Función | Devuelve | Descripción |
+| Function | Returns | Description |
 |---|---|---|
-| `amox_models()` | tabla | `model`, `is_default`, `is_current`, `family`, `size`, `quant`, `file_mb`, `license`, `notes`, `url`, `sha256`, `local_path`, `downloaded`, `loaded` |
-| `amox_download([modelo])` | `VARCHAR` | Descarga (o verifica) el modelo y devuelve su ruta local. Sin argumento, usa el modelo de la sesión |
+| `amox_models()` | table | `model`, `is_default`, `is_current`, `family`, `size`, `quant`, `file_mb`, `license`, `notes`, `url`, `sha256`, `local_path`, `downloaded`, `loaded` |
+| `amox_download([model])` | `VARCHAR` | Downloads (or verifies) the model and returns its local path. Without an argument, uses the session model |
 
-## Diagnóstico
+## Diagnostics
 
-| Función | Devuelve | Descripción |
+| Function | Returns | Description |
 |---|---|---|
-| `amox_stats()` | tabla | `decisions`, `cache_hits`, `deduplicated`, `evaluated`, `prompt_tokens`, `truncated`, `process_calls`, `seconds`, `tokens_per_s`, `decisions_per_s`, `loaded_model` |
-| `amox_clear_cache()` | `BOOLEAN` | Vacía la caché de respuestas y reinicia las estadísticas |
-| `amox_version()` | `VARCHAR` | Versión, build de llama.cpp y backends disponibles (`CUDA`, `Metal`, `CPU`…) |
-| `amox_prompt(texto, pregunta, opciones)` / `amox_prompt(texto, pregunta)` | `VARCHAR` | El prompt exacto que ve el modelo |
-| `amox_state(valor)` | `VARCHAR` | Cómo se presenta un valor al modelo: texto tal cual, el resto como JSON con sangría 2 |
-| `amox_tokenize(texto [, modelo])` | `INTEGER[]` | Tokens del texto con el vocabulario del modelo |
+| `amox_stats()` | table | `decisions`, `cache_hits`, `deduplicated`, `evaluated`, `prompt_tokens`, `truncated`, `process_calls`, `seconds`, `tokens_per_s`, `decisions_per_s`, `loaded_model` |
+| `amox_clear_cache()` | `BOOLEAN` | Empties the answer cache and resets the statistics |
+| `amox_version()` | `VARCHAR` | Version, llama.cpp build and available backends (`CUDA`, `Metal`, `CPU`…) |
+| `amox_prompt(text, question, options)` / `amox_prompt(text, question)` | `VARCHAR` | The exact prompt the model sees |
+| `amox_state(value)` | `VARCHAR` | How a value is shown to the model: text as is, anything else as JSON indented by 2 |
+| `amox_tokenize(text [, model])` | `INTEGER[]` | The text's tokens in the model's vocabulary |
 
-## Ajustes (`SET …`)
+## Settings (`SET …`)
 
-| Ajuste | Por defecto | Descripción |
+| Setting | Default | Description |
 |---|---|---|
-| `amox_model` | `onejev-4b` | Modelo de la sesión |
-| `amox_model_dir` | `~/.duckdb/decide_amox/models` | Carpeta de los GGUF: `<dir>/<archivo>` o `<dir>/<modelo>/<archivo>` |
-| `amox_model_path` | vacío | Ruta explícita al GGUF del modelo de la sesión (sin verificación de hash) |
-| `amox_auto_download` | `true` | Descargar de Hugging Face los modelos que falten |
-| `amox_parallel` | `16` | Textos evaluados a la vez por llamada al modelo |
-| `amox_batch_tokens` | `4096` | Tokens por llamada; también es el tamaño de la caché KV compartida |
-| `amox_gpu_layers` | `-1` | Capas en GPU (`-1` = todas, `0` = solo CPU) |
-| `amox_kv_cache` | `f16` | `q8_0` reduce la VRAM |
-| `amox_threads` | `0` | Hilos de CPU (`0` = todos) |
-| `amox_max_tokens` | `1024` | Máximo de tokens por prompt; los textos más largos se truncan |
-| `amox_cache_size` | `100000` | Respuestas en la caché LRU (`0` = sin caché) |
+| `amox_model` | `onejev-4b` | Session model |
+| `amox_model_dir` | `~/.duckdb/decide_amox/models` | GGUF folder: `<dir>/<file>` or `<dir>/<model>/<file>` |
+| `amox_model_path` | empty | Explicit path to the session model's GGUF (no hash check) |
+| `amox_auto_download` | `true` | Download missing models from Hugging Face |
+| `amox_parallel` | `16` | Texts evaluated together per model call |
+| `amox_batch_tokens` | `4096` | Tokens per call; also the size of the shared KV cache |
+| `amox_gpu_layers` | `-1` | Layers on the GPU (`-1` = all, `0` = CPU only) |
+| `amox_kv_cache` | `f16` | `q8_0` reduces VRAM |
+| `amox_threads` | `0` | CPU threads (`0` = all) |
+| `amox_max_tokens` | `1024` | Maximum tokens per prompt; longer texts are truncated |
+| `amox_cache_size` | `100000` | Answers kept in the LRU cache (`0` = no cache) |
 
-Cambiar `amox_model`, `amox_parallel`, `amox_batch_tokens`, `amox_gpu_layers`, `amox_threads` o `amox_kv_cache` recarga el modelo en la siguiente consulta. Solo hay un modelo cargado a la vez por proceso.
+Changing `amox_model`, `amox_parallel`, `amox_batch_tokens`, `amox_gpu_layers`, `amox_threads` or `amox_kv_cache` reloads the model on the next query. Only one model is loaded at a time per process.
 
-Variable de entorno `DECIDE_AMOX_VERBOSE=1`: muestra los registros de llama.cpp, útil para diagnosticar la GPU.
+Environment variable `DECIDE_AMOX_VERBOSE=1`: prints llama.cpp's logs, useful to diagnose the GPU.
 
-## Cómo decide el modelo
+## How the model decides
 
-- **Prompt:** el formato es `qev-labels-v2` de OneJev. Las opciones se etiquetan A, B, C…, y la probabilidad de cada una es el softmax de los logits de su letra en una sola pasada. Para ver el prompt exacto, usa `amox_prompt(...)`.
-- **Calibración:** las probabilidades no están calibradas para tus datos. Antes de fijar umbrales, como "revisar a mano si `confidence < 0.65`", compruébalos con un conjunto etiquetado.
-- **Idioma:** la pregunta y las descripciones pueden estar en español o en inglés. En la evaluación, preguntas en español funcionaron bien con textos en español.
+- **Prompt:** OneJev's `qev-labels-v2` format. Options are labelled A, B, C…, and each option's probability is the softmax of its letter's logits in a single forward pass. To see the exact prompt, use `amox_prompt(...)`.
+- **Calibration:** the probabilities are not calibrated for your data. Before fixing thresholds, such as "review by hand when `confidence < 0.65`", check them against a labelled set.
+- **Language:** the question and descriptions can be in Spanish or English. In the evaluation, Spanish questions worked well with Spanish texts.

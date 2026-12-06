@@ -1,18 +1,18 @@
-# decide_amox: instalación rápida (Windows)
+# decide_amox: quick install (Windows)
 
-1. **DuckDB:** instala el DuckDB CLI **2.0.1** desde https://github.com/duckdb/duckdb/releases/tag/v2.0.1. Otras versiones no cargan esta extensión.
-2. **Solo en el zip `cuda12`:** deja `cublas64_12.dll` y `cublasLt64_12.dll` en la misma carpeta que `decide_amox.duckdb_extension`; la extensión las busca ahí. Si haces `INSTALL` del archivo, copia también las DLL a la carpeta donde DuckDB la instala (`%USERPROFILE%\.duckdb\extensions\v2.0.1\windows_amd64\`). Necesitas el driver de NVIDIA actualizado; no hace falta el CUDA Toolkit.
-3. **Carga la extensión:**
+1. **DuckDB:** install the DuckDB CLI **2.0.1** from https://github.com/duckdb/duckdb/releases/tag/v2.0.1. Other versions do not load this extension.
+2. **`cuda12` zip only:** keep `cublas64_12.dll` and `cublasLt64_12.dll` in the same folder as `decide_amox.duckdb_extension`; the extension looks for them there. If you `INSTALL` the file, also copy the DLLs to the folder where DuckDB installs it (`%USERPROFILE%\.duckdb\extensions\v2.0.1\windows_amd64\`). You need an up-to-date NVIDIA driver; the CUDA Toolkit is not needed.
+3. **Load the extension:**
    ```
    duckdb -unsigned
-   LOAD 'C:/ruta/a/esta/carpeta/decide_amox.duckdb_extension';
+   LOAD 'C:/path/to/this/folder/decide_amox.duckdb_extension';
    SELECT amox_version();
    ```
-   En el zip `cuda12`, `amox_version()` debe listar `CUDA`.
-4. **Clasifica:**
+   With the `cuda12` zip, `amox_version()` must list `CUDA`.
+4. **Classify:**
    ```
-   SELECT amox_yes_no('Pierde 15 kilos en 7 días', '¿Este anuncio promete resultados milagrosos?');
+   SELECT amox_yes_no('Lose 15 kg in 7 days', 'Does this ad promise miraculous results?');
    ```
-   La primera consulta descarga el modelo `onejev-4b` (2.7 GB). Para usar modelos copiados a mano, sin internet, ve a https://github.com/DSandovalFlavio/desision_model_extension_duckdb/blob/HEAD/docs/OFFLINE.md
+   The first query downloads the `onejev-4b` model (2.7 GB). To use models copied by hand, without internet, see https://github.com/DSandovalFlavio/desision_model_extension_duckdb/blob/HEAD/docs/OFFLINE.md
 
-Documentación completa: https://github.com/DSandovalFlavio/desision_model_extension_duckdb
+Spanish version: `LEEME.md` in this zip. Full documentation: https://github.com/DSandovalFlavio/desision_model_extension_duckdb
